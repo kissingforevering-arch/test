@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <title>Similarity Check - 文本多維度相似度分析</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 40px;
+            background-color: #fcfcfc;
+            color: #333;
+        }
+        
+        /* 頂部兩個平行的輸入框 */
+        .input-container {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+        .text-box {
+            flex: 1;
+            height: 200px;
+            padding: 12px;
+            border: 1px solid #dbe3ec;
+            border-radius: 8px;
+            overflow-y: auto;
+            outline: none;
+            font-size: 14px;
+            line-height: 1.6;
+            background-color: #fff;
+            white-space: pre-wrap; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            transition: border-color 0.2s;
+        }
+        .text-box:focus {
+            border-color: #419cd5;
+            box-shadow: 0 0 0 3px rgba(65, 156, 213, 0.1);
+        }
+
+        /* 相似度檢查按鈕 */
+        .btn-center-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .btn-check {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            background-color: #419cd5;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            box-shadow: 0 4px 6px rgba(65, 156, 213, 0.2);
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .btn-check:hover {
+            background-color: #3288c1;
+        }
+        .btn-check:active {
+            transform: scale(0.98);
+        }
+        .btn-check:disabled {
+            background-color: #a0c7df;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* 狀態與加載提示區 */
+        #status-area {
+            text-align: center;
+            font-size: 15px;
+            margin: 15px 0 25px 0;
+            min-height: 60px;
+        }
+        .status-loading {
+            color: #7f8c8d;
+            font-size: 15px;
+        }
+        /* 放大 3 倍的步驟字體 */
+        .status-step {
+            color: #7f8c8d;
+            font-size: 45px; 
+            font-weight: bold;
+        }
+        .status-success {
+            color: #27ae60;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 18px;
+        }
+        
+        /* 轉圈圈動畫 */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(0,0,0,.1);
+            border-radius: 50%;
+            border-top-color: #7f8c8d;
+            animation: spin 1s linear infinite;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 結果卡片佈局 */
+        .result-container {
+            display: none; 
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .result-card {
+            display: flex;
+            border: 1px solid #e8edf3;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            background-color: #fff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.01);
+            overflow: hidden;
+        }
+        /* 左側灰色圖標區 */
+        .card-left {
+            width: 240px;
+            background-color: #edf2f6;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-right: 1px solid #e8edf3;
+            flex-shrink: 0;
+        }
+        .card-icon {
+            font-size: 18px;
+        }
+        .card-title {
+            font-weight: bold;
+            color: #34495e;
+            font-size: 15px;
+        }
+        /* 右側數據區 */
+        .card-right {
+            flex: 1;
+            padding: 18px 20px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .data-row {
+            margin-bottom: 8px;
+        }
+        .data-row:last-child {
+            margin-bottom: 0;
+        }
+        .field-label {
+            font-weight: bold;
+            color: #000;
+        }
+
+        /* 底部雙按鈕容器 */
+        .action-buttons-container {
+            display: none; /* 初始隱藏 */
+            justify-content: center;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        /* 高亮按鈕通用樣式 */
+        .btn-highlight {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 30px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .btn-highlight:active {
+            transform: scale(0.98);
+        }
+
+        /* 關鍵詞高亮按鈕（藍綠色） */
+        .btn-keyword-hl {
+            background-color: #16a085;
+            box-shadow: 0 4px 6px rgba(22, 160, 133, 0.2);
+        }
+        .btn-keyword-hl:hover {
+            background-color: #12876f;
+        }
+
+        /* 句子高亮按鈕（橙黃色） */
+        .btn-subq-hl {
+            background-color: #e07a38;
+            box-shadow: 0 4px 6px rgba(224, 122, 56, 0.2);
+        }
+        .btn-subq-hl:hover {
+            background-color: #c96525;
+        }
+
+        /* 高亮文本樣式 (句子：黃色) */
+        .highlight-text {
+            background-color: #ffeb3b;
+            font-weight: bold;
+        }
+        /* 高亮文本樣式 (關鍵詞：淺綠色) */
+        .highlight-keyword {
+            background-color: #a8e6cf;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="input-container">
+        <div id="input-left" class="text-box" contenteditable="true" placeholder="請在此輸入左側對比文本..."></div>
+        <div id="input-right" class="text-box" contenteditable="true" placeholder="請在此輸入右側對比文本..."></div>
+    </div>
+
+    <div class="btn-center-container">
+        <button id="check-btn" class="btn-check">
+            <span>🔄</span> Similarity Check
+        </button>
+    </div>
+
+    <div id="status-area">
+        <div id="status-text" class="status-step" style="display: none;"></div>
+        <div id="spinner-container" style="display: none; margin-top: 5px;">
+            <div class="status-loading" style="margin-bottom: 8px;">Generating the Result...</div>
+            <div class="spinner"></div>
+        </div>
+    </div>
+
+    <div id="result-area" class="result-container">
+        
+        <div class="result-card">
+            <div class="card-left">
+                <span class="card-icon">📌</span>
+                <span class="card-title">Context Keywords</span>
+            </div>
+            <div class="card-right">
+                <div class="data-row"><span class="field-label">Context Keywords from Left:</span> <span id="res-ctx-left"></span></div>
+                <div class="data-row"><span class="field-label">Context Keywords from Right:</span> <span id="res-ctx-right"></span></div>
+                <div class="data-row"><span class="field-label">Context Keywords Matched:</span> <span id="res-ctx-matched"></span></div>
+                <div class="data-row"><span class="field-label">Same Context or Not:</span> <span id="res-ctx-same"></span></div>
+            </div>
+        </div>
+
+        <div class="result-card">
+            <div class="card-left">
+                <span class="card-icon">📊</span>
+                <span class="card-title">Topic Similarity</span>
+            </div>
+            <div class="card-right" id="res-topic-sim"></div>
+        </div>
+
+        <div class="result-card">
+            <div class="card-left">
+                <span class="card-icon">📝</span>
+                <span class="card-title">Subquestion Similarity</span>
+            </div>
+            <div class="card-right" id="res-sub-sim"></div>
+        </div>
+
+        <div class="result-card">
+            <div class="card-left">
+                <span class="card-icon">🚀</span>
+                <span class="card-title">Max Subquestion Similarity</span>
+            </div>
+            <div class="card-right" id="res-sub-max"></div>
+        </div>
+
+        <div class="result-card">
+            <div class="card-left">
+                <span class="card-icon">🎯</span>
+                <span class="card-title">Final Score</span>
+            </div>
+            <div class="card-right" id="res-final-score" style="font-weight: bold; color: #2c3e50;"></div>
+        </div>
+
+        <div class="result-card">
+            <div class="card-left">
+                <span class="card-icon">📎</span>
+                <span class="card-title">Similar Subquestion pairs</span>
+            </div>
+            <div class="card-right">
+                <div class="data-row"><span class="field-label">From Left:</span> <span id="res-pair-left"></span></div>
+                <div class="data-row"><span class="field-label">From Right:</span> <span id="res-pair-right"></span></div>
+            </div>
+        </div>
+
+        <div id="action-buttons-container" class="action-buttons-container">
+            <button id="highlight-keywords-btn" class="btn-highlight btn-keyword-hl">
+                <span>🔑</span> Matched Context Keywords Highlight
+            </button>
+            <button id="highlight-subq-btn" class="btn-highlight btn-subq-hl">
+                <span>🌟</span> Similar Subquestion Highlight
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        const loadingSteps = [
+            "1. Construct Structured Data", 
+            "2. Find Context Keywords", 
+            "3. Summarize Topic", 
+            "4. Rewrite and Generate subquestions", 
+            "5. Calculate Context Similarity",
+            "6. Calculate Topic Similarity", 
+            "7. Calculate Subquestion similarity Matrix",
+            "8. Mapping and Locate the Original Phrase",
+            "9. Get the Similar Score"
+        ];
+
+        let globalResultData = null; 
+
+        // 安全的值提取器
+        function extractNumber(val) {
+            if (val === undefined || val === null) return 0;
+            if (typeof val === 'object') {
+                if (val.score !== undefined && val.score !== null) return Number(val.score);
+                if (val.value !== undefined && val.value !== null) return Number(val.value);
+                for (let key in val) {
+                    if (!isNaN(Number(val[key]))) return Number(val[key]);
+                }
+            }
+            const num = Number(val);
+            return isNaN(num) ? 0 : num;
+        }
+
+        // 異步調用 FastAPI 後端
+        async function callRealBackend(left, right) {
+            const response = await fetch('http://192.168.12.116:8000/api/check_similarity', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    query_a: left,
+                    query_b: right
+                })
+            });
+
+            if (!response.ok) {
+                let errorMsg = response.statusText;
+                try {
+                    const errorData = await response.json();
+                    if (errorData.detail) errorMsg = errorData.detail;
+                } catch (e) {}
+                throw new Error(`Backend error: ${errorMsg}`);
+            }
+            return await response.json();
+        }
+
+        document.getElementById('check-btn').addEventListener('click', async function() {
+            const btn = this;
+            const leftText = document.getElementById('input-left').innerText.trim();
+            const rightText = document.getElementById('input-right').innerText.trim();
+            
+            if (!leftText || !rightText) {
+                alert("請在左右對話框中輸入需要對比的字串。");
+                return;
+            }
+
+            btn.disabled = true;
+            document.getElementById('result-area').style.display = 'none';
+            document.getElementById('action-buttons-container').style.display = 'none';
+            
+            const statusText = document.getElementById('status-text');
+            const spinnerContainer = document.getElementById('spinner-container');
+            
+            statusText.className = "status-step";
+            statusText.style.display = 'block';
+            spinnerContainer.style.display = 'none';
+            
+            let stepIndex = 0;
+            statusText.innerText = loadingSteps[stepIndex];
+            
+            const intervalId = setInterval(() => {
+                stepIndex++;
+                if (stepIndex < loadingSteps.length) {
+                    statusText.innerText = loadingSteps[stepIndex];
+                } else {
+                    clearInterval(intervalId);
+                    statusText.style.display = 'none';
+                    spinnerContainer.style.display = 'block';
+                }
+            }, 2500);
+
+            try {
+                globalResultData = await callRealBackend(leftText, rightText);
+                
+                clearInterval(intervalId);
+                spinnerContainer.style.display = 'none';
+                
+                statusText.className = "status-success";
+                statusText.innerHTML = "<span>✅</span> 分析完成！";
+                statusText.style.display = 'inline-flex';
+                
+                renderResults(globalResultData);
+                
+            } catch (error) {
+                console.error(error);
+                clearInterval(intervalId);
+                spinnerContainer.style.display = 'none';
+                statusText.className = "status-loading";
+                statusText.style.color = "#c0392b";
+                statusText.innerText = "出錯了: " + (error.message || "無法連接到後端服務");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        function renderResults(data) {
+            document.getElementById('result-area').style.display = 'block';
+            document.getElementById('action-buttons-container').style.display = 'flex';
+
+            const arrA = data.entities_A || [];
+            const arrB = data.entities_B || [];
+            const exact = data.exact_matches || [];
+            const fuzzy = data.fuzzy_matches || [];
+            const simContext = extractNumber(data.context_keywords_similarity);
+
+            const fuzzyDisplayStrings = fuzzy.map(item => `${item.A} ≈ ${item.B}`);
+
+            document.getElementById('res-ctx-left').innerText = arrA.join(', ');
+            document.getElementById('res-ctx-right').innerText = arrB.join(', ');
+            document.getElementById('res-ctx-matched').innerText = exact.concat(fuzzyDisplayStrings).join(', ');
+            document.getElementById('res-ctx-same').innerText = simContext > 0 ? "Yes" : "No";
+
+            const topicSim = extractNumber(data.topic_similarity);
+            const subSim = extractNumber(data.subquestion_similarity);
+            const maxSim = extractNumber(data.max_subquestion_similarity);
+
+            document.getElementById('res-topic-sim').innerText = topicSim.toFixed(4);
+            document.getElementById('res-sub-sim').innerText = subSim.toFixed(4);
+            document.getElementById('res-sub-max').innerText = maxSim.toFixed(4);
+
+            const finalScore = (topicSim * 0.5) + (subSim * 0.5);
+            document.getElementById('res-final-score').innerText = finalScore.toFixed(4);
+
+            if (data.similarity_pairs && data.similarity_pairs.length > 0) {
+                document.getElementById('res-pair-left').innerText = data.similarity_pairs[0][0] || "N/A";
+                document.getElementById('res-pair-right').innerText = data.similarity_pairs[0][1] || "N/A";
+            } else {
+                document.getElementById('res-pair-left').innerText = "N/A";
+                document.getElementById('res-pair-right').innerText = "N/A";
+            }
+        }
+
+        // ============================
+        // 高亮邏輯 1：Matched Context Keywords Highlight (淺綠色)
+        // ============================
+        document.getElementById('highlight-keywords-btn').addEventListener('click', function() {
+            if (!globalResultData) return;
+            
+            const exact = globalResultData.exact_matches || [];
+            const fuzzy = globalResultData.fuzzy_matches || [];
+            
+            const leftTargetKeywords = [...exact, ...fuzzy.map(f => f.A)].filter(kw => kw);
+            const rightTargetKeywords = [...exact, ...fuzzy.map(f => f.B)].filter(kw => kw);
+
+            if (leftTargetKeywords.length === 0 && rightTargetKeywords.length === 0) {
+                alert("No Context Keywords Matched");
+                return;
+            }
+
+            const leftDiv = document.getElementById('input-left');
+            const rightDiv = document.getElementById('input-right');
+            
+            let leftHtml = leftDiv.innerText;
+            let rightHtml = rightDiv.innerText;
+
+            const uniqueLeft = [...new Set(leftTargetKeywords)].sort((a, b) => b.length - a.length);
+            const uniqueRight = [...new Set(rightTargetKeywords)].sort((a, b) => b.length - a.length);
+
+            uniqueLeft.forEach(kw => {
+                const regex = new RegExp(`(${escapeRegExp(kw)})`, 'g');
+                leftHtml = leftHtml.replace(regex, '<span class="highlight-keyword">$1</span>');
+            });
+            
+            uniqueRight.forEach(kw => {
+                const regex = new RegExp(`(${escapeRegExp(kw)})`, 'g');
+                rightHtml = rightHtml.replace(regex, '<span class="highlight-keyword">$1</span>');
+            });
+            
+            leftDiv.innerHTML = leftHtml;
+            rightDiv.innerHTML = rightHtml;
+        });
+
+        function escapeRegExp(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        // ==================================================================
+        // 高亮邏輯 2：Similar Subquestion Highlight (黃色) - 基於不連續的 LCS
+        // ==================================================================
+
+        // 輔助函數：在文本節點中精確匹配並高亮（連續）
+        function traverseAndHighlight(node, str) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                let pos = node.nodeValue.indexOf(str);
+                if (pos >= 0) {
+                    let span = document.createElement('span');
+                    span.className = 'highlight-text';
+                    
+                    let afterNode = node.splitText(pos);
+                    afterNode.nodeValue = afterNode.nodeValue.substring(str.length);
+                    
+                    let highlightText = document.createTextNode(str);
+                    span.appendChild(highlightText);
+                    
+                    node.parentNode.insertBefore(span, afterNode);
+                    return true;
+                }
+            } else {
+                for (let child of node.childNodes) {
+                    if (traverseAndHighlight(child, str)) return true;
+                }
+            }
+            return false;
+        }
+
+        // 核心算法：計算最長公共子序列（不連續）
+        function getLongestCommonSubsequence(str1, str2) {
+            let m = str1.length, n = str2.length;
+            let dp = Array(m + 1).fill(0).map(() => Array(n + 1).fill(0));
+            
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    if (str1[i - 1].toLowerCase() === str2[j - 1].toLowerCase()) {
+                        dp[i][j] = dp[i - 1][j - 1] + 1;
+                    } else {
+                        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                    }
+                }
+            }
+
+            // 回溯構建 LCS 字符串
+            let lcs = '';
+            let i = m, j = n;
+            while (i > 0 && j > 0) {
+                if (str1[i - 1].toLowerCase() === str2[j - 1].toLowerCase()) {
+                    lcs = str1[i - 1] + lcs;
+                    i--;
+                    j--;
+                } else if (dp[i - 1][j] > dp[i][j - 1]) {
+                    i--;
+                } else {
+                    j--;
+                }
+            }
+            return lcs;
+        }
+
+        // 將 LCS 的每一個字符在原文中獨立高亮（不連續高亮）
+        function highlightLCSInContainer(container, lcs) {
+            let text = container.innerText;
+            if (!lcs || lcs.length === 0) return false;
+
+            let indices = [];
+            let k = 0;
+            for (let i = 0; i < text.length && k < lcs.length; i++) {
+                if (text[i].toLowerCase() === lcs[k].toLowerCase()) {
+                    indices.push(i);
+                    k++;
+                }
+            }
+
+            if (k < lcs.length) return false;
+
+            let newHtml = '';
+            let idxSet = new Set(indices);
+            for (let i = 0; i < text.length; i++) {
+                let char = text[i];
+                if (idxSet.has(i)) {
+                    newHtml += `<span class="highlight-text">${char}</span>`;
+                } else {
+                    newHtml += char;
+                }
+            }
+            container.innerHTML = newHtml;
+            return true;
+        }
+
+        // 主入口：先嘗試連續匹配，失敗則使用 LCS 不連續匹配
+        function highlightTextByLongestSubstr(container, targetStr) {
+            let textContent = container.innerText;
+            if (!textContent || !targetStr) return false;
+
+            // 1. 嘗試直接連續匹配（包括大小寫）
+            if (textContent.includes(targetStr)) {
+                return traverseAndHighlight(container, targetStr);
+            }
+
+            // 2. 忽略大小寫的連續匹配
+            let lowerText = textContent.toLowerCase();
+            let lowerTarget = targetStr.toLowerCase();
+            if (lowerText.includes(lowerTarget)) {
+                let idx = lowerText.indexOf(lowerTarget);
+                let matchStr = textContent.substring(idx, idx + targetStr.length);
+                return traverseAndHighlight(container, matchStr);
+            }
+
+            // 3. 計算不連續的最長公共子序列
+            let lcs = getLongestCommonSubsequence(textContent, targetStr);
+            
+            // 設最小匹配長度（至少 3 個字符，或原文長度的 30%）
+            let minLength = Math.min(3, Math.floor(textContent.length * 0.3));
+            if (lcs && lcs.length >= minLength) {
+                return highlightLCSInContainer(container, lcs);
+            }
+            
+            return false;
+        }
+
+        document.getElementById('highlight-subq-btn').addEventListener('click', function() {
+            if (!globalResultData || !globalResultData.similarity_pairs || globalResultData.similarity_pairs.length === 0) {
+                alert("No Similar Subquestion Matched");
+                return;
+            }
+            
+            const targetLeft = globalResultData.similarity_pairs[0][0];
+            const targetRight = globalResultData.similarity_pairs[0][1];
+
+            if (!targetLeft && !targetRight) {
+                alert("No Similar Subquestion Matched");
+                return;
+            }
+
+            const leftDiv = document.getElementById('input-left');
+            const rightDiv = document.getElementById('input-right');
+
+            let leftSuccess = highlightTextByLongestSubstr(leftDiv, targetLeft);
+            let rightSuccess = highlightTextByLongestSubstr(rightDiv, targetRight);
+
+            if (!leftSuccess && !rightSuccess) {
+                alert("No Similar Subquestion Matched");
+            }
+        });
+
+    </script>
+</body>
+</html>

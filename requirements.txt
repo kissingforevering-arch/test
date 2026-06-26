@@ -1,0 +1,10 @@
+unicorn
+requests
+numpy
+fastapi
+flask
+pydantic
+subprocess
+json
+typing
+traceback
